@@ -345,7 +345,7 @@
         </form>
       </div>
 
-      <!-- Checkliste Tabelle (OHNE Notizen-Spalte!) -->
+      <!-- Checkliste Tabelle -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -537,7 +537,7 @@
     </section>
   </main>
 
-  <!-- Bestätigungs-Modal für "Daten zurücksetzen" (kein alert/confirm!) -->
+  <!-- Bestätigungs-Modal für "Daten zurücksetzen" -->
   <div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
       <h3 class="text-lg font-bold text-slate-900">Daten zurücksetzen?</h3>
@@ -611,14 +611,11 @@
 
   <script>
     // =========================================================================
-    // LOGO EINFACH ÄNDERN (hier kannst du dein eigenes Logo einstellen!):
-    // 1. Eigenes Bild (z. B. auf GitHub als 'IMG_9246.JPG' hochgeladen):
-    //    imageUrl: 'IMG_9246.JPG'   (wenn leer '', wird das integrierte Papier-Euro-SVG genutzt)
-    // 2. Hintergrundfarbe & Theme-Farbe passend zum hellen Creme-Papierton:
-    //    bgColor: '#f5f3ed'
+    // LOGO KONFIGURATION:
+    // Nutzt dein hochgeladenes Bild 'IMG_9246.JPG' aus dem Repository.
     // =========================================================================
     const LOGO_CONFIG = {
-      imageUrl: '',
+      imageUrl: 'IMG_9246.JPG',
       emoji: '€',
       bgColor: '#f5f3ed'
     };
@@ -695,7 +692,6 @@
       }
     }
 
-    // Deutsches Euro-Format
     function formatEUR(value) {
       return new Intl.NumberFormat('de-DE', {
         style: 'currency',
@@ -1255,7 +1251,6 @@
       }).join('');
     }
 
-    // Aktionen
     function toggleFixedPaid(id) {
       const item = state.fixedCosts.find(f => f.id === id);
       if (item) {
@@ -1301,7 +1296,6 @@
       renderAll();
     }
 
-    // Modal
     function openResetModal() {
       const modal = document.getElementById('resetModal');
       modal.classList.remove('hidden');
@@ -1383,7 +1377,7 @@
 
     function setupAppManifestAndIcons() {
       const bg = LOGO_CONFIG.bgColor || '#f5f3ed';
-      const customImg = (LOGO_CONFIG.imageUrl: 'IMG_9246.JPG' || '').trim();
+      const customImg = (LOGO_CONFIG.imageUrl || '').trim();
       const iconUrl = customImg || PAPER_EURO_SVG_DATA_URI;
 
       const logoBox = document.getElementById('appLogoBox');
@@ -1422,7 +1416,6 @@
       }
     }
 
-    // Event Listener initialisieren
     document.addEventListener('DOMContentLoaded', () => {
       setupAppManifestAndIcons();
       const todayFormatted = getTodayDdmmyy();
