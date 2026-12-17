@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#f5f3ed" />
   <link id="pwaManifestLink" rel="manifest" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" />
-  <link id="faviconLink" rel="icon" type="image/svg+xml" />
+  <link id="faviconLink" rel="icon" type="image/jpeg" href="IMG_9246.JPG" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter -->
@@ -90,9 +90,9 @@
         </div>
 
         <div class="flex items-center gap-2 self-end sm:self-auto">
-          <span class="hidden md:inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+          <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            Automatisch gespeichert
+            <span id="cloudStatusText">Wird verbunden…</span>
           </span>
           <button
             onclick="openInstallGuideModal()"
@@ -609,6 +609,89 @@
     </div>
   </div>
 
+  <!-- Firebase Cloud-Speicher & automatischer Login -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const statusBadge = document.getElementById('cloudStatusBadge');
+    const statusText = document.getElementById('cloudStatusText');
+
+    function setCloudStatus(text, isError = false) {
+      if (!statusText || !statusBadge) return;
+      statusText.textContent = text;
+      statusBadge.classList.remove('hidden');
+      if (isError) {
+        statusBadge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full';
+      } else {
+        statusBadge.className = 'hidden md:inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full';
+      }
+    }
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          setCloudStatus('Lokal gespeichert');
+          return;
+        }
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'finanz-tracker-default';
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) {
+          setCloudStatus('Nicht angemeldet', true);
+          return;
+        }
+
+        const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'tracker', 'state');
+
+        // Gespeicherte Cloud-Daten laden
+        const snap = await getDoc(userDocRef);
+        if (snap.exists()) {
+          const remoteData = snap.data();
+          if (remoteData && remoteData.payload) {
+            const parsed = JSON.parse(remoteData.payload);
+            if (typeof window.applyRemoteState === 'function') {
+              window.applyRemoteState(parsed);
+            }
+          }
+        }
+
+        setCloudStatus('Cloud aktiv');
+
+        // Cloud-Speicher-Hook bereitstellen
+        window.saveStateToCloud = async (currentState) => {
+          try {
+            if (!auth.currentUser) return;
+            await setDoc(userDocRef, {
+              payload: JSON.stringify(currentState),
+              updatedAt: new Date().toISOString()
+            });
+            setCloudStatus('In Cloud gespeichert');
+          } catch (err) {
+            console.error('Cloud-Speicherfehler:', err);
+            setCloudStatus('Speicherfehler', true);
+          }
+        };
+      } catch (err) {
+        console.error('Cloud-Init fehlgeschlagen:', err);
+        setCloudStatus('Nur lokal aktiv', true);
+      }
+    }
+
+    initCloudSync();
+  </script>
+
   <script>
     // =========================================================================
     // LOGO KONFIGURATION:
@@ -642,6 +725,86 @@
       'Gesundheit/Fitness',
       'Sonstiges'
     ];
+
+    // =========================================================================
+    // HILFSFUNKTIONEN (Formatierung, Escaping & dd.mm.yy Datum)
+    // =========================================================================
+    function formatEUR(value) {
+      const num = Number(value) || 0;
+      return new Intl.NumberFormat('de-DE', {
+        style: 'currency',
+        currency: 'EUR'
+      }).format(num);
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function dateToDdmmyy(dateObj) {
+      if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) {
+        return getTodayDdmmyy();
+      }
+      const d = pad2(dateObj.getDate());
+      const m = pad2(dateObj.getMonth() + 1);
+      const y = String(dateObj.getFullYear()).slice(-2);
+      return `${d}.${m}.${y}`;
+    }
+
+    function getTodayDdmmyy() {
+      const now = new Date();
+      const d = pad2(now.getDate());
+      const m = pad2(now.getMonth() + 1);
+      const y = String(now.getFullYear()).slice(-2);
+      return `${d}.${m}.${y}`;
+    }
+
+    function parseDdmmyyToDate(str) {
+      if (!str || typeof str !== 'string') return null;
+      const match = str.trim().match(/^(\d{2})\.(\d{2})\.(\d{2})$/);
+      if (!match) return null;
+      const day = parseInt(match[1], 10);
+      const month = parseInt(match[2], 10) - 1;
+      const year = 2000 + parseInt(match[3], 10);
+      const d = new Date(year, month, day);
+      if (d.getFullYear() !== year || d.getMonth() !== month || d.getDate() !== day) {
+        return null;
+      }
+      return d;
+    }
+
+    function formatDigitsAsDotDate(digits) {
+      const clean = String(digits || '').replace(/\D/g, '').slice(0, 6);
+      if (clean.length <= 2) return clean;
+      if (clean.length <= 4) return `${clean.slice(0, 2)}.${clean.slice(2)}`;
+      return `${clean.slice(0, 2)}.${clean.slice(2, 4)}.${clean.slice(4)}`;
+    }
+
+    function normalizeToDdmmyy(value) {
+      if (!value) return getTodayDdmmyy();
+      const s = String(value).trim();
+      if (/^\d{2}\.\d{2}\.\d{2}$/.test(s)) return s;
+      // Falls ISO-Format (YYYY-MM-DD)
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (iso) {
+        return `${iso[3]}.${iso[2]}.${iso[1].slice(-2)}`;
+      }
+      // Falls nur Ziffern (ddmmyy)
+      const digits = s.replace(/\D/g, '');
+      if (digits.length === 6) {
+        return formatDigitsAsDotDate(digits);
+      }
+      return getTodayDdmmyy();
+    }
 
     function getDefaultData() {
       const todayFormatted = getTodayDdmmyy();
@@ -690,92 +853,39 @@
       } catch (e) {
         console.error('Speichern fehlgeschlagen:', e);
       }
-    }
-
-    function formatEUR(value) {
-      return new Intl.NumberFormat('de-DE', {
-        style: 'currency',
-        currency: 'EUR'
-      }).format(Number(value) || 0);
-    }
-
-    function escapeHTML(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function formatDateDE(isoOrDdmmyy) {
-      return normalizeToDdmmyy(isoOrDdmmyy);
-    }
-
-    function dateToDdmmyy(dateObj) {
-      const dd = String(dateObj.getDate()).padStart(2, '0');
-      const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const yy = String(dateObj.getFullYear()).slice(-2);
-      return `${dd}.${mm}.${yy}`;
-    }
-
-    function getTodayDdmmyy() {
-      return dateToDdmmyy(new Date());
-    }
-
-    function parseDdmmyyToDate(val) {
-      const digits = String(val || '').replace(/\D/g, '');
-      if (digits.length !== 6) return null;
-      const dd = parseInt(digits.slice(0, 2), 10);
-      const mm = parseInt(digits.slice(2, 4), 10);
-      const yy = parseInt(digits.slice(4, 6), 10);
-      const year = yy >= 70 ? 1900 + yy : 2000 + yy;
-      const d = new Date(year, mm - 1, dd);
-      if (d.getFullYear() !== year || d.getMonth() !== mm - 1 || d.getDate() !== dd) {
-        return null;
+      if (typeof window.saveStateToCloud === 'function') {
+        window.saveStateToCloud(state);
       }
-      return d;
     }
 
-    function formatDigitsAsDotDate(digits) {
-      const d = digits.slice(0, 2);
-      const m = digits.slice(2, 4);
-      const y = digits.slice(4, 6);
-      if (digits.length <= 2) return d;
-      if (digits.length <= 4) return `${d}.${m}`;
-      return `${d}.${m}.${y}`;
-    }
+    window.applyRemoteState = function(remoteState) {
+      state = { ...getDefaultData(), ...remoteState };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      renderAll();
+    };
 
-    function normalizeToDdmmyy(val) {
-      if (!val) return getTodayDdmmyy();
-      const str = String(val).trim();
-      const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
-      if (isoMatch) {
-        return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1].slice(-2)}`;
-      }
-      const digits = str.replace(/\D/g, '');
-      if (digits.length === 6 && parseDdmmyyToDate(digits)) {
-        return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4, 6)}`;
-      }
-      return formatDigitsAsDotDate(digits.slice(0, 6).padEnd(6, '0'));
-    }
-
-    function openDatePopover(event, currentValueOrInputId, onSelectCallback) {
+    function openDatePopover(event, valueOrInputId, onSelect) {
       event.stopPropagation();
-      const popover = document.getElementById('ddmmyyPopover');
       const triggerEl = event.currentTarget;
+      const popover = document.getElementById('ddmmyyPopover');
+      if (!popover) return;
 
-      let initialVal = currentValueOrInputId;
-      const inputEl = document.getElementById(currentValueOrInputId);
-      if (inputEl) {
-        initialVal = inputEl.value;
+      let initialStr = valueOrInputId;
+      const inputEl = document.getElementById(valueOrInputId);
+      if (inputEl && typeof inputEl.value === 'string') {
+        initialStr = inputEl.value;
       }
 
-      const parsedDate = parseDdmmyyToDate(initialVal) || new Date();
+      const normalized = normalizeToDdmmyy(initialStr);
+      const parsedDate = parseDdmmyyToDate(normalized) || new Date();
+
       activePopoverState = {
         viewYear: parsedDate.getFullYear(),
         viewMonth: parsedDate.getMonth(),
-        selectedDdmmyy: normalizeToDdmmyy(initialVal),
-        onSelect: onSelectCallback
+        selectedDdmmyy: normalized,
+        onSelect
       };
 
       renderDatePopover();
@@ -795,7 +905,7 @@
 
     function closeDatePopover() {
       const popover = document.getElementById('ddmmyyPopover');
-      popover.classList.add('hidden');
+      if (popover) popover.classList.add('hidden');
       activePopoverState = null;
     }
 
