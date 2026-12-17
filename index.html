@@ -1383,7 +1383,7 @@
 
     function setupAppManifestAndIcons() {
       const bg = LOGO_CONFIG.bgColor || '#f5f3ed';
-      const customImg = (LOGO_CONFIG.imageUrl || '').trim();
+      const customImg = (LOGO_CONFIG.imageUrl: 'IMG_9246.JPG' || '').trim();
       const iconUrl = customImg || PAPER_EURO_SVG_DATA_URI;
 
       const logoBox = document.getElementById('appLogoBox');
