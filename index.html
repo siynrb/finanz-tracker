@@ -95,6 +95,13 @@
             <span id="cloudStatusText">Wird verbunden…</span>
           </span>
           <button
+            id="authButton"
+            onclick="openAuthModal()"
+            class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
+          >
+            Anmelden
+          </button>
+          <button
             onclick="openInstallGuideModal()"
             class="text-xs font-semibold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
           >
@@ -555,6 +562,55 @@
     </div>
   </div>
 
+  <!-- Login / Konto-Modal für Handy & Mac Sync -->
+  <div id="authModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="authModalTitle" class="text-lg font-bold text-slate-900">Anmelden</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Synchronisiert deine Daten live auf Handy &amp; Mac</p>
+        </div>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer" aria-label="Schließen">✕</button>
+      </div>
+
+      <!-- Eingeloggt-Ansicht -->
+      <div id="authSignedInView" class="hidden space-y-4">
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-900">
+          <p class="font-semibold">Erfolgreich angemeldet als:</p>
+          <p id="authUserEmail" class="font-mono mt-1 break-all"></p>
+        </div>
+        <button onclick="window.handleSignOut()" class="w-full px-4 py-2 rounded-xl text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer">
+          Abmelden
+        </button>
+      </div>
+
+      <!-- Login / Registrieren Formular -->
+      <form id="authForm" class="space-y-3" onsubmit="window.handleAuthSubmit(event)">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">E-Mail</label>
+          <input type="email" id="authEmailInput" required placeholder="deine@email.de"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Passwort (mind. 6 Zeichen)</label>
+          <input type="password" id="authPasswordInput" required minlength="6" placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none" />
+        </div>
+        <p id="authErrorMsg" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></p>
+        <div class="flex flex-col gap-2 pt-1">
+          <button type="submit" id="authSubmitBtn"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm px-4 py-2.5 rounded-xl transition cursor-pointer">
+            Anmelden
+          </button>
+          <button type="button" id="authToggleModeBtn" onclick="window.toggleAuthMode()"
+            class="w-full text-xs font-semibold text-slate-600 hover:text-blue-700 py-1 cursor-pointer">
+            Noch kein Konto? Jetzt registrieren
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Kalender-Popover für ddmmyy-Auswahl -->
   <div id="ddmmyyPopover" class="ddmmyy-popover hidden" role="dialog" aria-label="Kalender-Auswahl"></div>
 
@@ -612,11 +668,44 @@
   <!-- Firebase Cloud-Speicher & automatischer Login -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const statusBadge = document.getElementById('cloudStatusBadge');
     const statusText = document.getElementById('cloudStatusText');
+    const authButton = document.getElementById('authButton');
+    const authModal = document.getElementById('authModal');
+    const authModalTitle = document.getElementById('authModalTitle');
+    const authForm = document.getElementById('authForm');
+    const authSignedInView = document.getElementById('authSignedInView');
+    const authUserEmail = document.getElementById('authUserEmail');
+    const authErrorMsg = document.getElementById('authErrorMsg');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const authToggleModeBtn = document.getElementById('authToggleModeBtn');
+
+    let isRegisterMode = false;
+    let authInstance = null;
+    let dbInstance = null;
+    let currentAppId = 'finanz-tracker-default';
+
+    // Deine eigene Firebase-Konfiguration für GitHub Pages (Handy & Mac Sync)
+    const GITHUB_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDIj24tOzpGrivNxV8OO7mYMUJgJ8wFJS0",
+      authDomain: "siynrb-finanz-tracker.firebaseapp.com",
+      projectId: "siynrb-finanz-tracker",
+      storageBucket: "siynrb-finanz-tracker.firebasestorage.app",
+      messagingSenderId: "835158213424",
+      appId: "1:835158213424:web:0c7c244b316a89484cfef5",
+      measurementId: "G-CKZ00LVVC8"
+    };
 
     function setCloudStatus(text, isError = false) {
       if (!statusText || !statusBadge) return;
@@ -629,60 +718,148 @@
       }
     }
 
+    function updateAuthUI(user) {
+      if (user && !user.isAnonymous) {
+        if (authButton) {
+          authButton.textContent = 'Konto';
+          authButton.className = 'text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition cursor-pointer';
+        }
+        if (authSignedInView) authSignedInView.classList.remove('hidden');
+        if (authForm) authForm.classList.add('hidden');
+        if (authUserEmail) authUserEmail.textContent = user.phoneNumber || user.email || 'Angemeldet';
+        if (authModalTitle) authModalTitle.textContent = 'Dein Konto';
+      } else {
+        if (authButton) {
+          authButton.textContent = 'Anmelden';
+          authButton.className = 'text-xs font-semibold text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition cursor-pointer';
+        }
+        if (authSignedInView) authSignedInView.classList.add('hidden');
+        if (authForm) authForm.classList.remove('hidden');
+        if (authModalTitle) authModalTitle.textContent = isRegisterMode ? 'Konto erstellen' : 'Anmelden';
+      }
+    }
+
+    window.toggleAuthMode = function() {
+      isRegisterMode = !isRegisterMode;
+      if (authErrorMsg) authErrorMsg.classList.add('hidden');
+      if (authModalTitle) authModalTitle.textContent = isRegisterMode ? 'Konto erstellen' : 'Anmelden';
+      if (authSubmitBtn) authSubmitBtn.textContent = isRegisterMode ? 'Registrieren' : 'Anmelden';
+      if (authToggleModeBtn) {
+        authToggleModeBtn.textContent = isRegisterMode
+          ? 'Schon ein Konto? Hier anmelden'
+          : 'Noch kein Konto? Jetzt registrieren';
+      }
+    };
+
+    window.openAuthModal = function() {
+      if (authErrorMsg) authErrorMsg.classList.add('hidden');
+      if (authModal) {
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      }
+    };
+
+    window.closeAuthModal = function() {
+      if (authModal) {
+        authModal.classList.add('hidden');
+        authModal.classList.remove('flex');
+      }
+    };
+
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      if (!authInstance) return;
+      const email = document.getElementById('authEmailInput').value.trim();
+      const password = document.getElementById('authPasswordInput').value;
+      if (authErrorMsg) authErrorMsg.classList.add('hidden');
+      if (authSubmitBtn) authSubmitBtn.disabled = true;
+
+      try {
+        if (isRegisterMode) {
+          await createUserWithEmailAndPassword(authInstance, email, password);
+        } else {
+          await signInWithEmailAndPassword(authInstance, email, password);
+        }
+        window.closeAuthModal();
+      } catch (err) {
+        if (authErrorMsg) {
+          authErrorMsg.textContent = err.message || 'Anmeldung fehlgeschlagen.';
+          authErrorMsg.classList.remove('hidden');
+        }
+      } finally {
+        if (authSubmitBtn) authSubmitBtn.disabled = false;
+      }
+    };
+
+    window.handleSignOut = async function() {
+      if (!authInstance) return;
+      try {
+        await signOut(authInstance);
+        setCloudStatus('Lokal gespeichert');
+        window.closeAuthModal();
+      } catch (err) {
+        console.error('Abmelden fehlgeschlagen:', err);
+      }
+    };
+
+    async function loadUserStateFromCloud(user) {
+      if (!dbInstance || !user) return;
+      const userDocRef = doc(dbInstance, 'artifacts', currentAppId, 'users', user.uid, 'tracker', 'state');
+      const snap = await getDoc(userDocRef);
+      if (snap.exists()) {
+        const remoteData = snap.data();
+        if (remoteData && remoteData.payload) {
+          const parsed = JSON.parse(remoteData.payload);
+          if (typeof window.applyRemoteState === 'function') {
+            window.applyRemoteState(parsed);
+          }
+        }
+      }
+      setCloudStatus('Cloud aktiv');
+
+      window.saveStateToCloud = async (currentState) => {
+        try {
+          if (!authInstance.currentUser) return;
+          const activeDocRef = doc(dbInstance, 'artifacts', currentAppId, 'users', authInstance.currentUser.uid, 'tracker', 'state');
+          await setDoc(activeDocRef, {
+            payload: JSON.stringify(currentState),
+            updatedAt: new Date().toISOString()
+          });
+          setCloudStatus('In Cloud gespeichert');
+        } catch (err) {
+          console.error('Cloud-Speicherfehler:', err);
+          setCloudStatus('Speicherfehler', true);
+        }
+      };
+    }
+
     async function initCloudSync() {
       try {
-        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          setCloudStatus('Lokal gespeichert');
-          return;
-        }
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'finanz-tracker-default';
-        const firebaseConfig = JSON.parse(__firebase_config);
+        const useEnvConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+        currentAppId = typeof __app_id !== 'undefined' ? __app_id : 'finanz-tracker-default';
+        const firebaseConfig = useEnvConfig ? JSON.parse(__firebase_config) : GITHUB_FIREBASE_CONFIG;
+
         const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        authInstance = getAuth(app);
+        dbInstance = getFirestore(app);
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
+        onAuthStateChanged(authInstance, async (user) => {
+          updateAuthUI(user);
+          if (user) {
+            await loadUserStateFromCloud(user);
+          } else {
+            window.saveStateToCloud = null;
+            setCloudStatus('Nicht angemeldet');
+          }
+        });
 
-        const user = auth.currentUser;
-        if (!user) {
-          setCloudStatus('Nicht angemeldet', true);
-          return;
-        }
-
-        const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'tracker', 'state');
-
-        // Gespeicherte Cloud-Daten laden
-        const snap = await getDoc(userDocRef);
-        if (snap.exists()) {
-          const remoteData = snap.data();
-          if (remoteData && remoteData.payload) {
-            const parsed = JSON.parse(remoteData.payload);
-            if (typeof window.applyRemoteState === 'function') {
-              window.applyRemoteState(parsed);
-            }
+        if (useEnvConfig) {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(authInstance, __initial_auth_token);
+          } else {
+            await signInAnonymously(authInstance);
           }
         }
-
-        setCloudStatus('Cloud aktiv');
-
-        // Cloud-Speicher-Hook bereitstellen
-        window.saveStateToCloud = async (currentState) => {
-          try {
-            if (!auth.currentUser) return;
-            await setDoc(userDocRef, {
-              payload: JSON.stringify(currentState),
-              updatedAt: new Date().toISOString()
-            });
-            setCloudStatus('In Cloud gespeichert');
-          } catch (err) {
-            console.error('Cloud-Speicherfehler:', err);
-            setCloudStatus('Speicherfehler', true);
-          }
-        };
       } catch (err) {
         console.error('Cloud-Init fehlgeschlagen:', err);
         setCloudStatus('Nur lokal aktiv', true);
