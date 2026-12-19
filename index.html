@@ -122,7 +122,7 @@
           Übersicht &amp; Minus-Rechner
         </button>
         <button data-tab="fixed" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition cursor-pointer">
-          Laufende Kosten
+          Laufende Kosten &amp; Einnahmen
         </button>
         <button data-tab="transactions" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap transition cursor-pointer">
           Einnahmen &amp; Ausgaben
@@ -355,6 +355,82 @@
               <!-- Dynamisch befüllt -->
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Trennlinie: Laufende Einnahmen -->
+      <div class="pt-4 border-t border-slate-200 space-y-6">
+        <!-- Zusammenfassung Laufende Einnahmen -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Laufende Einnahmen (geplant)</p>
+            <p id="fixedIncomeSumTotal" class="text-2xl font-bold text-slate-900 mt-1">0,00 €</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Bereits erhalten (abgehakt)</p>
+            <p id="fixedIncomeSumReceived" class="text-2xl font-bold text-emerald-600 mt-1">0,00 €</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Noch ausstehend</p>
+            <p id="fixedIncomeSumOpen" class="text-2xl font-bold text-blue-600 mt-1">0,00 €</p>
+          </div>
+        </div>
+
+        <!-- Formular: Neue laufende Einnahme -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-base font-bold text-slate-900 mb-3">Neue laufende Einnahme hinzufügen</h2>
+          <form id="addFixedIncomeForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <div class="lg:col-span-5">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Einnahmequelle</label>
+              <input type="text" id="fixedIncomeName" required placeholder="z. B. Gehalt, Kindergeld, Nebenjob"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none" />
+            </div>
+            <div class="lg:col-span-3">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Kategorie</label>
+              <select id="fixedIncomeCategory"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none">
+                <option value="Gehalt/Job">Gehalt/Job</option>
+                <option value="Privat">Privat</option>
+              </select>
+            </div>
+            <div class="lg:col-span-3">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Betrag (€)</label>
+              <input type="number" id="fixedIncomeAmount" step="0.01" min="0.01" required placeholder="0,00"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none" />
+            </div>
+            <div class="lg:col-span-1">
+              <button type="submit"
+                class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm px-3 py-2 rounded-xl transition cursor-pointer">
+                +
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Checkliste Tabelle: Laufende Einnahmen -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Laufende Einnahmen-Checkliste</h2>
+              <p class="text-xs text-slate-500">Hake erhaltene Einnahmen ab – dein Kontostand wird sofort aktualisiert.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto table-scroll">
+            <table class="w-full text-sm text-left min-w-[560px]">
+              <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3 text-center w-20">Erhalten?</th>
+                  <th class="px-4 py-3">Einnahmequelle</th>
+                  <th class="px-4 py-3 w-44">Kategorie</th>
+                  <th class="px-4 py-3 text-right w-36">Betrag (€)</th>
+                  <th class="px-4 py-3 text-center w-16"></th>
+                </tr>
+              </thead>
+              <tbody id="fixedIncomeTableBody" class="divide-y divide-slate-100">
+                <!-- Dynamisch befüllt -->
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -877,8 +953,11 @@
       'Privat'
     ];
 
-    // =========================================================================
-    // HILFSFUNKTIONEN (Formatierung, Escaping & dd.mm.yy Datum)
+    const FIXED_INCOME_CATEGORIES = [
+      'Gehalt/Job',
+      'Privat'
+    ];
+
     // =========================================================================
     function formatEUR(value) {
       const num = Number(value) || 0;
@@ -970,6 +1049,7 @@
           { id: 'f5', paid: false, name: 'Streaming-Abo',   category: 'Privat', amount: 12.99 },
           { id: 'f6', paid: false, name: 'Haftpflicht',     category: 'Privat', amount: 7.50 }
         ],
+        fixedIncomes: [],
         transactions: [
           { id: 't1', date: '01.12.26',     type: 'Einnahme', category: 'Gehalt/Nebenjob', description: 'Monatsgehalt', amount: 1650.00 },
           { id: 't2', date: '06.12.26',     type: 'Ausgabe',  category: 'Lebensmittel',    description: 'Wocheneinkauf Supermarkt', amount: 85.40 },
@@ -1148,6 +1228,7 @@
 
     function calculateMetrics() {
       const startBalance = Number(state.startBalance) || 0;
+      const fixedIncomes = Array.isArray(state.fixedIncomes) ? state.fixedIncomes : [];
 
       const totalFixedPlanned = state.fixedCosts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
       const totalFixedPaid = state.fixedCosts
@@ -1155,14 +1236,21 @@
         .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
       const totalFixedOpen = Math.max(0, totalFixedPlanned - totalFixedPaid);
 
-      const totalIncome = state.transactions
+      const totalFixedIncomePlanned = fixedIncomes.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const totalFixedIncomeReceived = fixedIncomes
+        .filter(item => Boolean(item.received))
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const totalFixedIncomeOpen = Math.max(0, totalFixedIncomePlanned - totalFixedIncomeReceived);
+
+      const totalVariableIncome = state.transactions
         .filter(tx => tx.type === 'Einnahme')
         .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
       const totalVariableExpenses = state.transactions
         .filter(tx => tx.type === 'Ausgabe')
         .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
 
-      const currentBalance = startBalance + totalIncome - totalFixedPaid - totalVariableExpenses;
+      const totalIncome = totalFixedIncomePlanned + totalVariableIncome;
+      const currentBalance = startBalance + totalFixedIncomeReceived + totalVariableIncome - totalFixedPaid - totalVariableExpenses;
       const monthlySurplus = totalIncome - totalFixedPlanned - totalVariableExpenses;
 
       const goalsRemaining = state.goals.reduce((sum, g) => {
@@ -1175,6 +1263,10 @@
         totalFixedPlanned,
         totalFixedPaid,
         totalFixedOpen,
+        totalFixedIncomePlanned,
+        totalFixedIncomeReceived,
+        totalFixedIncomeOpen,
+        totalVariableIncome,
         totalIncome,
         totalVariableExpenses,
         currentBalance,
@@ -1187,6 +1279,7 @@
       const m = calculateMetrics();
       renderOverview(m);
       renderFixedCosts(m);
+      renderFixedIncomes(m);
       renderTransactions(m);
       renderGoals(m);
     }
@@ -1362,10 +1455,63 @@
       }).join('');
     }
 
+    function renderFixedIncomes(m) {
+      document.getElementById('fixedIncomeSumTotal').textContent = formatEUR(m.totalFixedIncomePlanned);
+      document.getElementById('fixedIncomeSumReceived').textContent = formatEUR(m.totalFixedIncomeReceived);
+      document.getElementById('fixedIncomeSumOpen').textContent = formatEUR(m.totalFixedIncomeOpen);
+
+      const list = Array.isArray(state.fixedIncomes) ? state.fixedIncomes : [];
+      const tbody = document.getElementById('fixedIncomeTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Noch keine laufenden Einnahmen eingetragen.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(item => {
+        const currentCat = item.category === 'Gehalt/Job' ? 'Gehalt/Job' : 'Privat';
+        const optionsHTML = FIXED_INCOME_CATEGORIES.map(cat =>
+          `<option value="${cat}" ${currentCat === cat ? 'selected' : ''}>${cat}</option>`
+        ).join('');
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition ${item.received ? 'bg-emerald-50/30' : ''}">
+            <td class="px-4 py-3 text-center">
+              <input type="checkbox" class="custom-checkbox" ${item.received ? 'checked' : ''}
+                onchange="toggleFixedIncomeReceived('${item.id}')" />
+            </td>
+            <td class="px-4 py-3">
+              <input type="text" value="${escapeHTML(item.name)}"
+                onchange="updateFixedIncomeField('${item.id}', 'name', this.value)"
+                class="w-full bg-transparent border border-transparent hover:border-slate-200 focus:border-emerald-500 focus:bg-white rounded-lg px-2 py-1 text-sm font-medium outline-none ${item.received ? 'text-emerald-700' : 'text-slate-900'}" />
+            </td>
+            <td class="px-4 py-3">
+              <select onchange="updateFixedIncomeField('${item.id}', 'category', this.value)"
+                class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 outline-none cursor-pointer">
+                ${optionsHTML}
+              </select>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <input type="number" step="0.01" min="0" value="${Number(item.amount).toFixed(2)}"
+                onchange="updateFixedIncomeField('${item.id}', 'amount', parseFloat(this.value) || 0)"
+                class="w-28 text-right bg-transparent border border-transparent hover:border-slate-200 focus:border-emerald-500 focus:bg-white rounded-lg px-2 py-1 text-sm font-semibold text-emerald-700 outline-none" />
+            </td>
+            <td class="px-4 py-3 text-center">
+              <button onclick="deleteFixedIncome('${item.id}')" title="Löschen"
+                class="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function renderTransactions(m) {
-      document.getElementById('txSumIncome').textContent = formatEUR(m.totalIncome);
+      document.getElementById('txSumIncome').textContent = formatEUR(m.totalVariableIncome);
       document.getElementById('txSumExpense').textContent = formatEUR(m.totalVariableExpenses);
-      const saldo = m.totalIncome - m.totalVariableExpenses;
+      const saldo = m.totalVariableIncome - m.totalVariableExpenses;
       const saldoEl = document.getElementById('txSumBalance');
       saldoEl.textContent = formatEUR(saldo);
       saldoEl.className = 'text-2xl font-bold mt-1 ' + (saldo < 0 ? 'text-rose-600' : 'text-emerald-600');
@@ -1525,6 +1671,33 @@
 
     function deleteFixedCost(id) {
       state.fixedCosts = state.fixedCosts.filter(f => f.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function toggleFixedIncomeReceived(id) {
+      if (!Array.isArray(state.fixedIncomes)) state.fixedIncomes = [];
+      const item = state.fixedIncomes.find(f => f.id === id);
+      if (item) {
+        item.received = !item.received;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function updateFixedIncomeField(id, field, value) {
+      if (!Array.isArray(state.fixedIncomes)) state.fixedIncomes = [];
+      const item = state.fixedIncomes.find(f => f.id === id);
+      if (item) {
+        item[field] = value;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function deleteFixedIncome(id) {
+      if (!Array.isArray(state.fixedIncomes)) state.fixedIncomes = [];
+      state.fixedIncomes = state.fixedIncomes.filter(f => f.id !== id);
       saveState();
       renderAll();
     }
@@ -1720,6 +1893,21 @@
           name: document.getElementById('fixedName').value.trim(),
           category: document.getElementById('fixedCategory').value,
           amount: parseFloat(document.getElementById('fixedAmount').value) || 0
+        });
+        saveState();
+        e.target.reset();
+        renderAll();
+      });
+
+      document.getElementById('addFixedIncomeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!Array.isArray(state.fixedIncomes)) state.fixedIncomes = [];
+        state.fixedIncomes.push({
+          id: generateId(),
+          received: false,
+          name: document.getElementById('fixedIncomeName').value.trim(),
+          category: document.getElementById('fixedIncomeCategory').value,
+          amount: parseFloat(document.getElementById('fixedIncomeAmount').value) || 0
         });
         saveState();
         e.target.reset();
