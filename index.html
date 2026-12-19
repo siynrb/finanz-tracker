@@ -526,20 +526,43 @@
         <h3 class="text-lg font-bold text-slate-900" data-i18n="menuProfile">Profil</h3>
         <button type="button" onclick="closeModal('profileModal')" class="text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
       </div>
-      <form onsubmit="handleProfileAuth(event)" class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1" for="authEmailInput">E-Mail</label>
-          <input type="email" id="authEmailInput" required placeholder="deine@email.de" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+
+      <!-- Eingeloggter Zustand -->
+      <div id="authLoggedInView" class="hidden space-y-4">
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-center">
+          <p class="text-xs font-semibold text-emerald-700 mb-1">Angemeldet &amp; Cloud-Sync aktiv</p>
+          <p id="authUserEmail" class="text-sm font-bold text-slate-900 break-all"></p>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1" for="authPasswordInput">Passwort</label>
-          <input type="password" id="authPasswordInput" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
-        </div>
-        <button type="submit" id="authSubmitBtn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">
-          Anmelden
+        <button type="button" onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-semibold hover:bg-rose-100 cursor-pointer">
+          Abmelden
         </button>
-      </form>
-      <p id="authStatusMsg" class="text-xs text-slate-500 mt-3 text-center"></p>
+      </div>
+
+      <!-- Login / Registrieren Formular -->
+      <div id="authFormView">
+        <div class="flex gap-1 p-1 bg-slate-100 rounded-xl mb-4">
+          <button type="button" id="authModeLoginBtn" onclick="setAuthMode('login')" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer">
+            Anmelden
+          </button>
+          <button type="button" id="authModeRegisterBtn" onclick="setAuthMode('register')" class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-500 cursor-pointer">
+            Konto erstellen
+          </button>
+        </div>
+        <form onsubmit="handleProfileAuth(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="authEmailInput">E-Mail</label>
+            <input type="email" id="authEmailInput" required placeholder="deine@email.de" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="authPasswordInput">Passwort</label>
+            <input type="password" id="authPasswordInput" required minlength="6" placeholder="Mind. 6 Zeichen" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+          </div>
+          <button type="submit" id="authSubmitBtn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer">
+            Anmelden
+          </button>
+        </form>
+        <p id="authStatusMsg" class="text-xs text-slate-500 mt-3 text-center"></p>
+      </div>
     </div>
   </div>
 
@@ -794,12 +817,37 @@
       renderCharts();
     }
 
+    let authMode = 'login';
+    function setAuthMode(mode) {
+      authMode = mode;
+      const loginBtn = document.getElementById('authModeLoginBtn');
+      const regBtn = document.getElementById('authModeRegisterBtn');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (mode === 'login') {
+        loginBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer';
+        regBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-500 cursor-pointer';
+        submitBtn.textContent = 'Anmelden';
+      } else {
+        regBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer';
+        loginBtn.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-slate-500 cursor-pointer';
+        submitBtn.textContent = 'Konto erstellen';
+      }
+      document.getElementById('authStatusMsg').textContent = '';
+    }
+
     function handleProfileAuth(e) {
       e.preventDefault();
-      const email = document.getElementById('authEmailInput').value.trim();
-      const msg = document.getElementById('authStatusMsg');
-      msg.textContent = `Bereit für ${email} – sobald deine firebaseConfig im Code ist, loggt dich dieser Button direkt ein.`;
-      showToast('E-Mail & Passwort Formular aktiv');
+      if (typeof window.firebaseAuthSubmit === 'function') {
+        window.firebaseAuthSubmit(authMode);
+      } else {
+        document.getElementById('authStatusMsg').textContent = 'Firebase lädt noch… bitte kurz warten.';
+      }
+    }
+
+    function handleLogout() {
+      if (typeof window.firebaseSignOut === 'function') {
+        window.firebaseSignOut();
+      }
     }
 
     function showInstallHint() {
@@ -1182,6 +1230,152 @@
       document.getElementById('txDateInput').value = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getFullYear()).slice(-2)}`;
       renderAll();
     });
+  </script>
+
+  <!-- ==================== FIREBASE CLOUD SYNC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDIj24tOzpGrivNxV8OO7mYMUJgJ8wFJS0",
+      authDomain: "siynrb-finanz-tracker.firebaseapp.com",
+      projectId: "siynrb-finanz-tracker",
+      storageBucket: "siynrb-finanz-tracker.firebasestorage.app",
+      messagingSenderId: "835158213424",
+      appId: "1:835158213424:web:0c7c244b316a89484cfef5",
+      measurementId: "G-CKZ00LVVC8"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'siynrb-finanz-tracker';
+
+    let currentUser = null;
+    let unsubscribeDoc = null;
+    let isRemoteUpdate = false;
+
+    function getUserDocRef(uid) {
+      return doc(db, 'artifacts', appId, 'users', uid, 'finanzData', 'monthsStore');
+    }
+
+    async function saveCloudData() {
+      if (!currentUser || isRemoteUpdate) return;
+      try {
+        await setDoc(getUserDocRef(currentUser.uid), {
+          monthsStoreJson: JSON.stringify(monthsStore),
+          activeMonth,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (err) {
+        console.error('Cloud save error:', err);
+      }
+    }
+
+    // Speicher-Trigger an bestehende renderAll()-Aufrufe hängen
+    const originalRenderAll = window.renderAll;
+    window.renderAll = function (...args) {
+      originalRenderAll.apply(this, args);
+      saveCloudData();
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      const loggedInView = document.getElementById('authLoggedInView');
+      const formView = document.getElementById('authFormView');
+      const emailDisplay = document.getElementById('authUserEmail');
+      const syncIndicator = document.getElementById('syncStatusIndicator');
+
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
+      }
+
+      if (user) {
+        loggedInView.classList.remove('hidden');
+        formView.classList.add('hidden');
+        emailDisplay.textContent = user.email || user.uid;
+        syncIndicator.textContent = '● Cloud-Sync aktiv';
+        syncIndicator.className = 'text-emerald-600 font-semibold';
+
+        unsubscribeDoc = onSnapshot(
+          getUserDocRef(user.uid),
+          (snap) => {
+            if (!snap.exists()) {
+              saveCloudData();
+              return;
+            }
+            const data = snap.data();
+            if (data.monthsStoreJson) {
+              isRemoteUpdate = true;
+              try {
+                monthsStore = JSON.parse(data.monthsStoreJson);
+                if (!monthsStore[activeMonth]) {
+                  monthsStore[activeMonth] = state;
+                }
+                state = monthsStore[activeMonth];
+                document.getElementById('startBalanceInput').value = String(state.startBalance ?? 0).replace('.', ',');
+                originalRenderAll();
+              } finally {
+                isRemoteUpdate = false;
+              }
+            }
+          },
+          (err) => {
+            console.error('Snapshot error:', err);
+          }
+        );
+      } else {
+        loggedInView.classList.add('hidden');
+        formView.classList.remove('hidden');
+        syncIndicator.textContent = '● Lokal gespeichert';
+        syncIndicator.className = 'text-slate-400';
+      }
+    });
+
+    window.firebaseAuthSubmit = async function (mode) {
+      const email = document.getElementById('authEmailInput').value.trim();
+      const password = document.getElementById('authPasswordInput').value;
+      const msg = document.getElementById('authStatusMsg');
+      msg.textContent = 'Bitte warten…';
+      try {
+        if (mode === 'register') {
+          await createUserWithEmailAndPassword(auth, email, password);
+          showToast('Konto erstellt & angemeldet!');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Erfolgreich angemeldet!');
+        }
+        msg.textContent = '';
+        closeModal('profileModal');
+      } catch (err) {
+        if (err.code === 'auth/email-already-in-use') {
+          msg.textContent = 'Diese E-Mail existiert bereits – wechsle auf „Anmelden“.';
+        } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
+          msg.textContent = 'E-Mail oder Passwort ist falsch.';
+        } else {
+          msg.textContent = err.message || 'Anmeldung fehlgeschlagen.';
+        }
+      }
+    };
+
+    window.firebaseSignOut = async function () {
+      await signOut(auth);
+      showToast('Abgemeldet');
+    };
   </script>
 </body>
 </html>
