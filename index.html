@@ -405,8 +405,22 @@
             </select>
           </div>
           <div class="lg:col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Preis (€) <span class="text-slate-400 font-normal">(optional)</span></label>
-            <input type="number" id="goalPrice" step="0.01" min="0" placeholder="Kein Limit"
+            <label class="block text-xs font-medium text-slate-600 mb-1">Kategorie</label>
+            <select id="txCategory"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+              <option value="Gehalt/Nebenjob">Gehalt/Nebenjob</option>
+              <option value="Erstattung">Erstattung</option>
+              <option value="Fixkosten">Fixkosten</option>
+              <option value="Lebensmittel">Lebensmittel</option>
+              <option value="Drogerie">Drogerie</option>
+              <option value="Freizeit">Freizeit</option>
+              <option value="Mobilität">Mobilität</option>
+              <option value="Sonstiges">Sonstiges</option>
+            </select>
+          </div>
+          <div class="lg:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Beschreibung</label>
+            <input type="text" id="txDesc" required placeholder="z. B. Gehalt, Einkauf, Spotify"
               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none" />
           </div>
           <div class="lg:col-span-2">
@@ -485,8 +499,8 @@
             </select>
           </div>
           <div class="lg:col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Preis (€)</label>
-            <input type="number" id="goalPrice" step="0.01" min="0.01" required placeholder="0,00"
+            <label class="block text-xs font-medium text-slate-600 mb-1">Preis (€) <span class="text-slate-400 font-normal">(optional)</span></label>
+            <input type="number" id="goalPrice" step="0.01" min="0" placeholder="Kein Limit"
               class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none" />
           </div>
           <div class="lg:col-span-3">
